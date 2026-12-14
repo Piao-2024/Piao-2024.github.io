@@ -13,6 +13,7 @@ import ShareLinks from "./_components/ShareLinks.astro";
 import BackButton from "./_components/BackButton.astro";
 import BackToTopButton from "./_components/BackToTopButton.astro";
 import AdjacentPostNav from "./_components/AdjacentPostNav.astro";
+import ReadingAid from "./_components/ReadingAid.astro";
 import config from "@/config";
 
 export async function getStaticPaths() {
@@ -143,6 +144,7 @@ const ogImage = ogImageUrl
             "prose-pre:bg-(--shiki-light-bg) dark:prose-pre:bg-(--shiki-dark-bg)",
           ]}
         >
+          <ReadingAid />
           <Content />
         </article>
 

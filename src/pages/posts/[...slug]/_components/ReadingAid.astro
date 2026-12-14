@@ -1,0 +1,246 @@
+---
+/**
+ * Reading aid highlight overlay for blog articles.
+ * Tracks the block element under the pointer and smoothly glides a single
+ * highlight layer behind it (inspired by vuepress-theme-plume's `readAid: mask`).
+ */
+---
+
+<div id="reading-aid" class="reading-aid" aria-hidden="true"></div>
+
+<style is:global>
+  #article {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .reading-aid {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    opacity: 0;
+    will-change: transform, width, height, opacity;
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease;
+  }
+
+  [data-theme="dark"] .reading-aid {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .reading-aid[data-visible="true"] {
+    opacity: 1;
+  }
+
+  .reading-aid[data-snap="true"] {
+    transition: opacity 180ms ease;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    .reading-aid {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reading-aid {
+      transition: none;
+    }
+  }
+</style>
+
+<script is:inline data-astro-rerun>
+  (function initReadingAid() {
+    window.__readingAidCleanup?.();
+    window.__readingAidCleanup = null;
+
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      return;
+    }
+
+    const article = document.getElementById("article");
+    const aid = document.getElementById("reading-aid");
+    if (!article || !aid) return;
+
+    const PADDING_X = 10;
+    const PADDING_Y = 6;
+    const TARGET_SELECTOR = [
+      ":scope > :where(h2, h3, h4, h5, h6, p, blockquote, table, figure)",
+      ":scope > :where(ul, ol) > li",
+      ":scope > div:has(> pre.astro-code)",
+      ":scope > pre.astro-code",
+      ":scope > .callout",
+      ":scope > details",
+      ":scope > .table-wrapper",
+      "[data-read-aid]",
+    ].join(", ");
+
+    let containerLeft = 0;
+    let containerTop = 0;
+    let rects = [];
+    let activeItem = null;
+    let isInside = false;
+    let lastClientY = 0;
+    let rafId = 0;
+
+    function measure() {
+      const box = article.getBoundingClientRect();
+      containerLeft = box.left + window.scrollX;
+      containerTop = box.top + window.scrollY;
+
+      const nodes = Array.from(article.querySelectorAll(TARGET_SELECTOR));
+      rects = nodes
+        .map(el => {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return null;
+          return {
+            el,
+            x: r.left + window.scrollX,
+            y: r.top + window.scrollY,
+            width: r.width,
+            height: r.height,
+          };
+        })
+        .filter(Boolean);
+    }
+
+    function hide() {
+      activeItem = null;
+      aid.dataset.visible = "false";
+    }
+
+    function updatePosition(clientY) {
+      if (!isInside || rects.length === 0) {
+        hide();
+        return;
+      }
+
+      const pageY = clientY + window.scrollY;
+      const hit = rects.find(
+        item => pageY >= item.y && pageY < item.y + item.height
+      );
+
+      if (!hit) {
+        hide();
+        return;
+      }
+
+      const wasVisible = aid.dataset.visible === "true";
+      if (hit === activeItem && wasVisible) return;
+
+      activeItem = hit;
+      const x = hit.x - containerLeft - PADDING_X;
+      const y = hit.y - containerTop - PADDING_Y;
+      const width = hit.width + PADDING_X * 2;
+      const height = hit.height + PADDING_Y * 2;
+
+      if (!wasVisible) {
+        // Snap into place before fading in so it never flies in from (0, 0).
+        aid.dataset.snap = "true";
+        aid.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        aid.style.width = `${width}px`;
+        aid.style.height = `${height}px`;
+        // Force style flush so the next frame enables smooth sliding.
+        void aid.offsetWidth;
+        delete aid.dataset.snap;
+        aid.dataset.visible = "true";
+      } else {
+        aid.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        aid.style.width = `${width}px`;
+        aid.style.height = `${height}px`;
+      }
+    }
+
+    function scheduleUpdate() {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        updatePosition(lastClientY);
+      });
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    article.addEventListener(
+      "pointerenter",
+      e => {
+        if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+        isInside = true;
+        lastClientY = e.clientY;
+        scheduleUpdate();
+      },
+      { signal }
+    );
+
+    article.addEventListener(
+      "pointermove",
+      e => {
+        if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+        isInside = true;
+        lastClientY = e.clientY;
+        scheduleUpdate();
+      },
+      { signal }
+    );
+
+    article.addEventListener(
+      "pointerleave",
+      () => {
+        isInside = false;
+        hide();
+      },
+      { signal }
+    );
+
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (isInside) scheduleUpdate();
+      },
+      { passive: true, signal }
+    );
+
+    window.addEventListener(
+      "resize",
+      () => {
+        measure();
+        if (isInside) scheduleUpdate();
+      },
+      { passive: true, signal }
+    );
+
+    const resizeObserver = new ResizeObserver(() => {
+      measure();
+      if (isInside) scheduleUpdate();
+    });
+    resizeObserver.observe(article);
+
+    // Measure after DOM transforms (e.g. attachCopyButtons) and font load.
+    requestAnimationFrame(() => {
+      measure();
+    });
+    document.fonts?.ready?.then(() => {
+      measure();
+    });
+
+    const cleanup = () => {
+      controller.abort();
+      resizeObserver.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+
+    window.__readingAidCleanup = cleanup;
+    document.addEventListener("astro:before-swap", cleanup, {
+      once: true,
+      signal,
+    });
+  })();
+</script>
