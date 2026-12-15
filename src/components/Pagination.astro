@@ -13,29 +13,35 @@ type Props = {
 const { page } = Astro.props;
 
 const t = useTranslations(Astro.currentLocale);
+const pad = (n: number) => String(n).padStart(2, "0");
 ---
 
 {
   page.lastPage > 1 && (
     <nav
-      class="mt-auto mb-8 flex justify-center gap-4"
+      class="pager"
       role="navigation"
       aria-label="Pagination Navigation"
     >
       <LinkButton
         disabled={!page.url.prev}
         href={page.url.prev as string}
-        class:list={["select-none", { "opacity-50": !page.url.prev }]}
+        class:list={["pager-btn select-none", { "opacity-50": !page.url.prev }]}
         aria-label={t.a11y.goToPreviousPage}
       >
         <IconArrowLeft class="inline-block rtl:rotate-180" />
         {t.pagination.prev}
       </LinkButton>
-      {page.currentPage} / {page.lastPage}
+      <span class="pager-count">
+        <span class="pager-stripes" aria-hidden="true"></span>
+        <strong>{pad(page.currentPage)}</strong>
+        <i aria-hidden="true">/</i>
+        <span>{pad(page.lastPage)}</span>
+      </span>
       <LinkButton
         disabled={!page.url.next}
         href={page.url.next as string}
-        class:list={["select-none", { "opacity-50": !page.url.next }]}
+        class:list={["pager-btn select-none", { "opacity-50": !page.url.next }]}
         aria-label={t.a11y.goToNextPage}
       >
         {t.pagination.next}
@@ -44,3 +50,82 @@ const t = useTranslations(Astro.currentLocale);
     </nav>
   )
 }
+
+<style>
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9rem;
+    margin: auto auto 2rem;
+  }
+  .pager :global(.pager-btn) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-decoration: none;
+    clip-path: polygon(
+      0 0,
+      calc(100% - 0.5rem) 0,
+      100% 0.5rem,
+      100% 100%,
+      0.5rem 100%,
+      0 calc(100% - 0.5rem)
+    );
+    transition:
+      background-color 0.18s,
+      color 0.18s,
+      translate 0.18s;
+  }
+  .pager :global(a.pager-btn:hover),
+  .pager :global(a.pager-btn:focus-visible) {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    text-decoration: none;
+    translate: 0 -1px;
+  }
+  .pager :global(span.pager-btn) {
+    cursor: not-allowed;
+  }
+  .pager-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .pager-count strong {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .pager-count i {
+    font-style: normal;
+    opacity: 0.5;
+  }
+  .pager-stripes {
+    width: 1rem;
+    height: 0.45rem;
+    margin-right: 0.1rem;
+    background: repeating-linear-gradient(
+      115deg,
+      var(--accent) 0 2px,
+      transparent 2px 5px
+    );
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pager :global(.pager-btn) {
+      transition-duration: 0s;
+    }
+  }
+</style>

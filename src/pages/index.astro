@@ -1,11 +1,11 @@
 ---
 import { getRelativeLocaleUrl } from "astro:i18n";
-import IconMoon from "@/assets/icons/IconMoon.svg";
-import IconSunHigh from "@/assets/icons/IconSunHigh.svg";
 import IconRss from "@/assets/icons/IconRssSocial.svg";
 import Layout from "@/layouts/Layout.astro";
 import Socials from "@/components/Socials.astro";
 import LeetCodeCard from "@/components/LeetCodeCard.astro";
+import DraftingBackdrop from "@/components/DraftingBackdrop.astro";
+import ThemeSwitch from "@/components/ThemeSwitch.astro";
 import { getCollection } from "astro:content";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -13,6 +13,7 @@ import timezone from "dayjs/plugin/timezone";
 import { getAssetPath } from "@/utils/withBase";
 import { getSortedPosts } from "@/utils/getSortedPosts";
 import { getPostUrl } from "@/utils/getPostPaths";
+import { getUniqueTags } from "@/utils/getUniqueTags";
 import { profile } from "@/data/profile";
 import config from "@/config";
 
@@ -23,7 +24,8 @@ const locale = Astro.currentLocale ?? config.site.lang;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const avatarPath = getAssetPath("avatar.png");
 
-const recentPosts = getSortedPosts(await getCollection("posts"))
+const allPosts = await getCollection("posts");
+const recentPosts = getSortedPosts(allPosts)
   .slice(0, config.posts.perIndex)
   .map(({ id, filePath, data }) => {
     const date = dayjs(data.modDatetime ?? data.pubDatetime).tz(
@@ -36,6 +38,19 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
       label: date.format("YYYY.MM.DD"),
     };
   });
+
+const albums = await getCollection("albums");
+const pad = (n: number) => String(n).padStart(2, "0");
+const stats = [
+  { label: "文章", en: "POSTS", value: allPosts.length },
+  { label: "标签", en: "TAGS", value: getUniqueTags(allPosts).length },
+  { label: "相册", en: "ALBUMS", value: albums.length },
+  {
+    label: "照片",
+    en: "PHOTOS",
+    value: albums.reduce((sum, album) => sum + album.data.photos.length, 0),
+  },
+];
 ---
 
 <Layout
@@ -44,79 +59,209 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
   bodyClass="identity-body"
 >
   <main id="main-content" class="identity-page">
-    <div class="ambient-shape shape-circle" aria-hidden="true"></div>
-    <div class="ambient-shape shape-triangle" aria-hidden="true"></div>
-    <div class="ambient-shape shape-line" aria-hidden="true"></div>
+    <DraftingBackdrop variant="home" />
 
-    <section class="identity-card" aria-labelledby="profile-name">
-      <div class="identity-surface" aria-hidden="true" transition:name="identity-card"></div>
+    <section class="identity-card" data-badge aria-labelledby="profile-name">
+      <div
+        class="identity-surface"
+        aria-hidden="true"
+        transition:name="identity-card"
+      >
+      </div>
+      <div class="badge-glare" aria-hidden="true"></div>
+
       <nav class="card-nav" aria-label="主要导航" transition:name="identity-nav">
         <a
           class="nav-link is-active"
           href={getRelativeLocaleUrl(locale, "")}
-          aria-current="page"
-        >关于</a>
-        <a class="nav-link" href={getRelativeLocaleUrl(locale, "posts")}>文章</a>
-        <a class="nav-link" href={getRelativeLocaleUrl(locale, "tags")}>标签</a>
-        <a class="nav-link" href={getRelativeLocaleUrl(locale, "archives")}>归档</a>
-        <a class="nav-link" href={getRelativeLocaleUrl(locale, "album")}>相册</a>
-        <button id="theme-btn" class="theme-button" aria-label="切换主题" title="切换主题">
-          <IconMoon class="moon-icon" />
-          <IconSunHigh class="sun-icon" />
-        </button>
+          data-index="01"
+          aria-current="page">关于</a
+        >
+        <a
+          class="nav-link"
+          href={getRelativeLocaleUrl(locale, "posts")}
+          data-index="02">文章</a
+        >
+        <a
+          class="nav-link"
+          href={getRelativeLocaleUrl(locale, "tags")}
+          data-index="03">标签</a
+        >
+        <a
+          class="nav-link"
+          href={getRelativeLocaleUrl(locale, "archives")}
+          data-index="04">归档</a
+        >
+        <a
+          class="nav-link"
+          href={getRelativeLocaleUrl(locale, "album")}
+          data-index="05">相册</a
+        >
+        <ThemeSwitch />
       </nav>
 
-      <div class="card-content">
-        <div class="avatar-area">
-          <div class="avatar" transition:name="identity-avatar">
-            <img src={avatarPath} alt="Piao 的头像" width="736" height="736" />
+      <div class="badge-stage">
+        <div class="badge-face badge-front">
+          <div class="card-content">
+            <div class="avatar-area">
+              <div class="avatar" transition:name="identity-avatar">
+                <img
+                  src={avatarPath}
+                  alt="Piao 的头像"
+                  width="736"
+                  height="736"
+                />
+              </div>
+              <div class="realtime">
+                <button
+                  class="status-trigger"
+                  aria-label="查看当前状态"
+                  aria-expanded="false"
+                >
+                  <span aria-hidden="true">👻</span>
+                </button>
+                <div class="status-popover" role="status">
+                  <p><strong>Piao</strong> 正在整理个人博客</p>
+                  <span class="split-line"></span>
+                  <p>当地时间</p>
+                  <time id="local-time" datetime="">GMT+8 --:--:--</time>
+                </div>
+              </div>
+            </div>
+
+            <div class="profile-copy" transition:name="identity-copy">
+              <h1 id="profile-name">Piao <span>@Piao-2024</span></h1>
+              <p>{profile.tagline}</p>
+              <p class="profile-description">{profile.motto}</p>
+            </div>
+
+            <div class="social-row">
+              <div class="profile-socials"><Socials /></div>
+              <a
+                class="social-button"
+                href={`${base}rss.xml`}
+                data-name="RSS"
+                aria-label="订阅 RSS"
+              >
+                <IconRss />
+              </a>
+            </div>
+            {
+              recentPosts.length > 0 && (
+                <section class="recent-posts" aria-labelledby="recent-title">
+                  <div class="recent-heading">
+                    <h2 id="recent-title">最近文章</h2>
+                    <a href={getRelativeLocaleUrl(locale, "posts")}>
+                      全部文章 →
+                    </a>
+                  </div>
+                  <ul>
+                    {recentPosts.map(post => (
+                      <li>
+                        <a href={post.href}>
+                          <span class="recent-title">{post.title}</span>
+                          <time datetime={post.iso}>{post.label}</time>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )
+            }
+            <LeetCodeCard />
           </div>
-          <div class="realtime">
-            <button class="status-trigger" aria-label="查看当前状态" aria-expanded="false">
-              <span aria-hidden="true">👻</span>
-            </button>
-            <div class="status-popover" role="status">
-              <p><strong>Piao</strong> 正在整理个人博客</p>
-              <span class="split-line"></span>
-              <p>当地时间</p>
-              <time id="local-time" datetime="">GMT+8 --:--:--</time>
+        </div>
+
+        <div
+          class="badge-face badge-back"
+          id="badge-back"
+          aria-hidden="true"
+          inert
+        >
+          <div class="back-sheet">
+            <div class="back-head">
+              <span class="back-kicker">
+                <span class="back-stripes" aria-hidden="true"></span>
+                PERSONAL ARCHIVE
+              </span>
+              <span class="back-no">{profile.serial}</span>
+            </div>
+
+            <div class="back-visual" aria-hidden="true">
+              <svg
+                class="contour-globe"
+                viewBox="-100 -100 200 200"
+                fill="none"
+                stroke="currentColor"
+              >
+                <defs>
+                  <clipPath id="globe-clip">
+                    <circle r="80"></circle>
+                  </clipPath>
+                </defs>
+                <circle class="globe-dash" r="94" stroke-width="0.8" />
+                <circle r="80" stroke-width="1.2" />
+                <g
+                  class="globe-lines"
+                  clip-path="url(#globe-clip)"
+                  stroke-width="0.9"
+                  opacity="0.72"
+                >
+                  <ellipse rx="80" ry="18"></ellipse>
+                  <ellipse rx="80" ry="38"></ellipse>
+                  <ellipse rx="80" ry="58"></ellipse>
+                  <ellipse rx="80" ry="72"></ellipse>
+                  <ellipse rx="18" ry="80"></ellipse>
+                  <ellipse rx="40" ry="80"></ellipse>
+                  <ellipse rx="62" ry="80"></ellipse>
+                  <path d="M-86 -34Q-32 -66 36 -30T90 8"></path>
+                  <path d="M-88 12Q-34 42 26 20T88 -10"></path>
+                  <path d="M-68 50Q-18 72 34 50T82 22"></path>
+                  <path d="M-88 -52Q-40 -74 16 -56T86 -30"></path>
+                </g>
+              </svg>
+              <span class="back-wordmark">PIAO</span>
+            </div>
+
+            <p class="back-bio">{profile.bio}</p>
+
+            <dl class="back-stats">
+              {stats.map(item => (
+                <div>
+                  <dt>
+                    {item.label}
+                    <small>{item.en}</small>
+                  </dt>
+                  <dd>{pad(item.value)}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <ul class="back-interests" aria-label="兴趣">
+              {profile.interests.map(interest => (
+                <li>{interest}</li>
+              ))}
+            </ul>
+
+            <div class="back-foot" aria-hidden="true">
+              <div class="barcode"></div>
+              <span class="back-code">LTICKET.TOP / EDITION 01</span>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="profile-copy" transition:name="identity-copy">
-          <h1 id="profile-name">Piao <span>@Piao-2024</span></h1>
-          <p>{profile.tagline}</p>
-          <p class="profile-description">{profile.motto}</p>
-        </div>
-
-        <div class="social-row">
-          <div class="profile-socials"><Socials /></div>
-          <a class="social-button" href={`${base}rss.xml`} data-name="RSS" aria-label="订阅 RSS">
-            <IconRss />
-          </a>
-        </div>
-        {
-          recentPosts.length > 0 && (
-            <section class="recent-posts" aria-labelledby="recent-title">
-              <div class="recent-heading">
-                <h2 id="recent-title">最近文章</h2>
-                <a href={getRelativeLocaleUrl(locale, "posts")}>全部文章 →</a>
-              </div>
-              <ul>
-                {recentPosts.map(post => (
-                  <li>
-                    <a href={post.href}>
-                      <span class="recent-title">{post.title}</span>
-                      <time datetime={post.iso}>{post.label}</time>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )
-        }
-        <LeetCodeCard />
+      <div class="badge-footer">
+        <span class="badge-serial" aria-hidden="true">{profile.serial}</span>
+        <button
+          type="button"
+          class="badge-flip"
+          aria-pressed="false"
+          aria-controls="badge-back"
+        >
+          翻到证件背面
+        </button>
+        <span class="badge-serial" aria-hidden="true">01 / 01</span>
       </div>
     </section>
 
@@ -144,7 +289,7 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
     min-height: 100svh;
     place-items: center;
     overflow: hidden;
-    padding: 2rem 1.25rem 5rem;
+    padding: 2rem 1.25rem 5.5rem;
     background: var(--canvas);
     color: var(--foreground);
   }
@@ -160,6 +305,48 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
     overflow: visible;
     border-radius: 2rem;
     --identity-shadow: 0 25px 50px -12px rgb(76 98 157 / .25);
+    transform: perspective(1100px) rotateX(var(--rx, 0deg))
+      rotateY(var(--ry, 0deg));
+    transform-style: preserve-3d;
+    transition: transform 0.62s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: transform;
+  }
+  .identity-card.is-pointing {
+    transition: transform 0.14s linear;
+    cursor: grab;
+  }
+  .identity-card.is-dragging {
+    transition: none;
+    transform: perspective(1100px) rotateX(var(--rx, 0deg))
+      rotateY(var(--ry, 0deg)) scale(1.015);
+    cursor: grabbing;
+  }
+
+  .badge-glare {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    border-radius: inherit;
+    background: radial-gradient(
+      280px circle at var(--gx, 50%) var(--gy, 30%),
+      rgb(255 255 255 / 0.5),
+      transparent 62%
+    );
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  :global(html[data-theme="dark"]) .badge-glare {
+    background: radial-gradient(
+      280px circle at var(--gx, 50%) var(--gy, 30%),
+      rgb(255 255 255 / 0.28),
+      transparent 62%
+    );
+  }
+  .identity-card.is-pointing .badge-glare,
+  .identity-card.is-dragging .badge-glare {
+    opacity: 1;
   }
 
   .card-nav {
@@ -167,56 +354,95 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
     min-height: 4.75rem;
     align-items: center;
     justify-content: center;
-    gap: .75rem;
+    gap: 0.95rem;
     padding: 1.5rem 1rem;
     border-radius: 2rem 2rem 0 0;
+  }
+  .card-nav :global(.theme-switch) {
+    position: absolute;
+    top: 1.45rem;
+    right: 1rem;
   }
 
   .nav-link {
     position: relative;
     z-index: 0;
     color: var(--accent-strong);
-    font-size: .9rem;
+    font-size: 0.9rem;
     font-weight: 650;
     text-decoration: none;
     white-space: nowrap;
-    transition: padding .3s cubic-bezier(.4, 0, .2, 1);
+    transition: padding 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
-
   .nav-link::before {
     content: "";
     position: absolute;
     inset: auto 0 0;
     z-index: -1;
     height: 3px;
-    border-radius: .75rem;
+    border-radius: 0.75rem;
     background: var(--accent-soft);
-    transition: height .15s cubic-bezier(.4, 0, .2, 1);
+    transition: height 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .nav-link::after {
+    content: attr(data-index);
+    position: absolute;
+    top: -0.4rem;
+    right: -0.2rem;
+    font-family: var(--font-mono);
+    font-size: 0.43rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .nav-link:hover::after,
+  .nav-link:focus-visible::after,
+  .nav-link.is-active::after {
+    opacity: 0.95;
   }
 
   .nav-link:hover,
   .nav-link:focus-visible,
-  .nav-link.is-active { padding-inline: .65rem; }
+  .nav-link.is-active {
+    padding-inline: 0.65rem;
+  }
   .nav-link:hover::before,
   .nav-link:focus-visible::before,
-  .nav-link.is-active::before { height: 100%; }
-  .nav-link.is-active { pointer-events: none; }
-
-  .theme-button {
-    position: absolute;
-    top: 1.35rem;
-    right: 1rem;
-    display: grid;
-    width: 2rem;
-    height: 2rem;
-    place-items: center;
-    border-radius: 9999px;
-    color: var(--accent-strong);
+  .nav-link.is-active::before {
+    height: 100%;
   }
-  .theme-button svg { grid-area: 1 / 1; width: 1.15rem; transition: opacity .2s, transform .2s; }
-  .sun-icon { opacity: 0; transform: rotate(80deg) scale(.7); }
-  :global(html[data-theme="dark"]) .moon-icon { opacity: 0; transform: rotate(-80deg) scale(.7); }
-  :global(html[data-theme="dark"]) .sun-icon { opacity: 1; transform: none; }
+  .nav-link.is-active {
+    pointer-events: none;
+  }
+
+  /* --- Flipping badge faces --- */
+  .badge-stage {
+    position: relative;
+    display: grid;
+    flex: 1;
+    transform-style: preserve-3d;
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .identity-card.is-flipped .badge-stage {
+    transform: rotateY(180deg);
+  }
+  .badge-face {
+    grid-area: 1 / 1;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .badge-front {
+    cursor: grab;
+  }
+  .badge-back {
+    transform: rotateY(180deg);
+    cursor: pointer;
+  }
 
   .card-content {
     display: flex;
@@ -224,20 +450,34 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 0 2rem 2rem;
+    padding: 0 2rem 1.25rem;
   }
 
-  .avatar-area { position: relative; }
+  .avatar-area {
+    position: relative;
+  }
   .avatar {
     position: relative;
     z-index: 1;
     width: 9rem;
     height: 9rem;
   }
-  .avatar img { width:100%; height:100%; object-fit:contain; transition:transform .35s cubic-bezier(.4,0,.2,1); }
-  .avatar:hover img { transform:scale(1.16); }
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .avatar:hover img {
+    transform: scale(1.16);
+  }
 
-  .realtime { position: absolute; z-index: 20; right: -2.75rem; top: 2rem; }
+  .realtime {
+    position: absolute;
+    z-index: 20;
+    right: -2.75rem;
+    top: 2rem;
+  }
   .status-trigger {
     display: grid;
     width: 2rem;
@@ -245,50 +485,92 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
     place-items: center;
     border-radius: 50%;
     background: var(--surface);
-    box-shadow: 0 0 0 1px var(--accent-soft), 0 8px 16px rgb(76 98 157 / .14);
-    font-size: .9rem;
+    box-shadow:
+      0 0 0 1px var(--accent-soft),
+      0 8px 16px rgb(76 98 157 / 0.14);
+    font-size: 0.9rem;
   }
   .status-popover {
     pointer-events: none;
     position: absolute;
     z-index: 30;
-    top: -.25rem;
+    top: -0.25rem;
     left: 2.75rem;
     width: max-content;
     max-width: 13rem;
-    padding: .7rem .8rem;
-    border: 1px solid rgb(255 255 255 / .55);
-    border-radius: .75rem;
-    background: rgb(255 255 255 / .76);
+    padding: 0.7rem 0.8rem;
+    border: 1px solid rgb(255 255 255 / 0.55);
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 0.76);
     -webkit-backdrop-filter: blur(18px) saturate(145%);
     backdrop-filter: blur(18px) saturate(145%);
-    box-shadow: 0 12px 30px -12px rgb(53 66 99 / .3);
-    font-size: .75rem;
+    box-shadow: 0 12px 30px -12px rgb(53 66 99 / 0.3);
+    font-size: 0.75rem;
     line-height: 1.35rem;
     opacity: 0;
-    transform: translateY(-.5rem) scale(.9);
+    transform: translateY(-0.5rem) scale(0.9);
     transform-origin: top left;
-    transition: opacity .25s, transform .35s cubic-bezier(.4, 0, .2, 1);
+    transition:
+      opacity 0.25s,
+      transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   }
   :global(html[data-theme="dark"]) .status-popover {
-    border-color: rgb(255 255 255 / .14);
-    background: rgb(32 38 56 / .76);
-    box-shadow: 0 14px 34px -12px rgb(0 0 0 / .62);
+    border-color: rgb(255 255 255 / 0.14);
+    background: rgb(32 38 56 / 0.76);
+    box-shadow: 0 14px 34px -12px rgb(0 0 0 / 0.62);
   }
   .realtime:hover .status-popover,
   .realtime:focus-within .status-popover,
-  .realtime.is-open .status-popover { opacity: 1; transform: none; }
-  .split-line { display: block; height: 2px; margin: .35rem 0; border-radius: 3px; background: var(--accent-soft); }
-  .status-popover time { color: var(--accent-strong); font-weight: 650; }
+  .realtime.is-open .status-popover {
+    opacity: 1;
+    transform: none;
+  }
+  .split-line {
+    display: block;
+    height: 2px;
+    margin: 0.35rem 0;
+    border-radius: 3px;
+    background: var(--accent-soft);
+  }
+  .status-popover time {
+    color: var(--accent-strong);
+    font-weight: 650;
+  }
 
-  .profile-copy { margin-top: 1.25rem; text-align: center; }
-  .profile-copy h1 { font-size: 1.15rem; font-weight: 750; }
-  .profile-copy h1 span { font-family: var(--font-mono); color: var(--accent-strong); font-size: .75rem; font-weight: 500; }
-  .profile-copy > p { margin-top: .35rem; color: var(--accent-strong); font-size: .8rem; }
-  .profile-copy .profile-description { margin-top: .75rem; color: currentColor; opacity: .72; }
+  .profile-copy {
+    margin-top: 1.25rem;
+    text-align: center;
+  }
+  .profile-copy h1 {
+    font-size: 1.15rem;
+    font-weight: 750;
+  }
+  .profile-copy h1 span {
+    font-family: var(--font-mono);
+    color: var(--accent-strong);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .profile-copy > p {
+    margin-top: 0.35rem;
+    color: var(--accent-strong);
+    font-size: 0.8rem;
+  }
+  .profile-copy .profile-description {
+    margin-top: 0.75rem;
+    color: currentColor;
+    opacity: 0.72;
+  }
 
-  .social-row { display: flex; margin-top: 1.5rem; align-items: center; gap: .75rem; }
-  .profile-socials :global(div) { gap: .75rem; }
+  .social-row {
+    display: flex;
+    margin-top: 1.5rem;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .profile-socials :global(div) {
+    gap: 0.75rem;
+  }
   .profile-socials :global(a),
   .social-button {
     position: relative;
@@ -298,68 +580,334 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
     place-items: center;
     border-radius: 50%;
     background: var(--accent-strong);
-    color: rgb(255 255 255 / .92);
-    padding: .55rem;
+    color: rgb(255 255 255 / 0.92);
+    padding: 0.55rem;
     text-decoration: none;
   }
   .profile-socials :global(a::before),
   .social-button::before {
     content: "";
     position: absolute;
-    inset: -.375rem;
+    inset: -0.375rem;
     border: 1px solid var(--accent-soft);
     border-radius: 50%;
     opacity: 0;
-    transform: scale(.82);
-    transition: opacity .15s, transform .15s;
+    transform: scale(0.82);
+    transition:
+      opacity 0.15s,
+      transform 0.15s;
   }
   .profile-socials :global(a:hover::before),
   .profile-socials :global(a:focus-visible::before),
   .social-button:hover::before,
-  .social-button:focus-visible::before { opacity: 1; transform: none; }
+  .social-button:focus-visible::before {
+    opacity: 1;
+    transform: none;
+  }
   .social-button::after {
     content: attr(data-name);
     position: absolute;
     z-index: 20;
-    top: calc(100% + .75rem);
+    top: calc(100% + 0.75rem);
     left: 50%;
     width: max-content;
-    padding: .3rem .65rem;
-    border-radius: .65rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.65rem;
     background: var(--accent-strong);
-    color: rgb(255 255 255 / .94);
-    font-size: .72rem;
+    color: rgb(255 255 255 / 0.94);
+    font-size: 0.72rem;
     font-weight: 600;
     line-height: 1.2;
     opacity: 0;
     pointer-events: none;
-    transform: translate(-50%, -.45rem) scale(.92);
+    transform: translate(-50%, -0.45rem) scale(0.92);
     transform-origin: top center;
-    transition: opacity 160ms ease, transform 220ms cubic-bezier(.4, 0, .2, 1);
+    transition:
+      opacity 160ms ease,
+      transform 220ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .social-button:hover::after,
-  .social-button:focus-visible::after { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  .social-button svg { width: 1.25rem; }
+  .social-button:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  .social-button svg {
+    width: 1.25rem;
+  }
 
-  .recent-posts { width: 100%; margin-top: 1.75rem; }
-  .recent-heading { display: flex; align-items: baseline; justify-content: space-between; padding: 0 .25rem .4rem; }
-  .recent-heading h2 { font-size: .8rem; font-weight: 650; }
-  .recent-heading a { color: var(--accent-strong); font-size: .72rem; text-decoration: none; }
-  .recent-heading a:hover { text-decoration: underline; }
-  .recent-posts ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+  .recent-posts {
+    width: 100%;
+    margin-top: 1.75rem;
+  }
+  .recent-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 0.25rem 0.4rem;
+  }
+  .recent-heading h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 650;
+  }
+  .recent-heading h2::before {
+    content: "";
+    width: 1.15rem;
+    height: 0.42rem;
+    background: repeating-linear-gradient(
+      115deg,
+      var(--accent-strong) 0 1.5px,
+      transparent 1.5px 4px
+    );
+    opacity: 0.7;
+  }
+  .recent-heading a {
+    color: var(--accent-strong);
+    font-size: 0.72rem;
+    text-decoration: none;
+  }
+  .recent-heading a:hover {
+    text-decoration: underline;
+  }
+  .recent-posts ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+  }
   .recent-posts li a {
     display: flex;
     align-items: baseline;
-    gap: .75rem;
-    padding: .45rem .5rem;
-    border-radius: .65rem;
+    gap: 0.75rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: 0.65rem;
     text-decoration: none;
-    transition: background-color .15s;
+    transition: background-color 0.15s;
   }
   .recent-posts li a:hover,
-  .recent-posts li a:focus-visible { background: var(--accent-soft); }
-  .recent-title { min-width: 0; flex: 1; overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
-  .recent-posts time { flex: none; color: var(--accent-strong); font-family: var(--font-mono); font-size: .68rem; }
+  .recent-posts li a:focus-visible {
+    background: var(--accent-soft);
+  }
+  .recent-title {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .recent-posts time {
+    flex: none;
+    color: var(--accent-strong);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  /* --- Back of the badge --- */
+  .back-sheet {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1rem;
+    padding: 0.25rem 1.75rem 1.25rem;
+  }
+  .back-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.14em;
+    color: var(--accent-strong);
+  }
+  .back-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600;
+  }
+  .back-stripes {
+    width: 1.1rem;
+    height: 0.42rem;
+    background: repeating-linear-gradient(
+      115deg,
+      currentColor 0 1.5px,
+      transparent 1.5px 4px
+    );
+  }
+  .back-no {
+    opacity: 0.75;
+  }
+  .back-visual {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 13.5rem;
+    margin-top: 0.15rem;
+    color: var(--accent-strong);
+  }
+  .contour-globe {
+    width: 13.25rem;
+    height: 13.25rem;
+    overflow: visible;
+  }
+  .globe-dash {
+    stroke-dasharray: 2 6;
+    transform-origin: center;
+    animation: globe-spin 42s linear infinite;
+  }
+  .back-wordmark {
+    position: absolute;
+    bottom: 0.15rem;
+    left: 50%;
+    translate: -50% 0;
+    font-size: 3.1rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--foreground);
+    text-shadow: 0.16rem 0.16rem 0 var(--accent-soft);
+  }
+  .back-bio {
+    text-align: center;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    opacity: 0.78;
+  }
+  .back-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    border-block: 1px solid var(--accent-soft);
+  }
+  .back-stats > div {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 0.1rem;
+    padding: 0.65rem 0.25rem;
+  }
+  .back-stats > div + div {
+    border-left: 1px solid var(--accent-soft);
+  }
+  .back-stats dt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.68rem;
+    opacity: 0.75;
+  }
+  .back-stats dt small {
+    font-family: var(--font-mono);
+    font-size: 0.48rem;
+    letter-spacing: 0.12em;
+    color: var(--accent-strong);
+  }
+  .back-stats dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--accent-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .back-interests {
+    display: flex;
+    justify-content: center;
+    gap: 0.45rem;
+  }
+  .back-interests li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    clip-path: polygon(
+      0 0,
+      calc(100% - 0.32rem) 0,
+      100% 0.32rem,
+      100% 100%,
+      0 100%
+    );
+  }
+  .back-interests li::before {
+    content: "";
+    width: 0.42rem;
+    height: 0.28rem;
+    background: repeating-linear-gradient(
+      115deg,
+      currentColor 0 1px,
+      transparent 1px 3px
+    );
+  }
+  .back-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .barcode {
+    width: 7.5rem;
+    height: 1.65rem;
+    opacity: 0.6;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--foreground) 0 1px,
+      transparent 1px 3px,
+      var(--foreground) 3px 5px,
+      transparent 5px 7px,
+      var(--foreground) 7px 10px,
+      transparent 10px 12px
+    );
+  }
+  .back-code {
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.12em;
+    color: var(--accent-strong);
+    opacity: 0.8;
+  }
+
+  /* --- Footer + flip control --- */
+  .badge-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1.25rem 0.9rem;
+  }
+  .badge-serial {
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    letter-spacing: 0.14em;
+    color: var(--accent-strong);
+    opacity: 0.7;
+  }
+  /* Keyboard / screen-reader flip control; the visible card stays unlabeled. */
+  .badge-flip {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
 
   .identity-footer {
     position: absolute;
@@ -373,23 +921,55 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
     color: var(--foreground);
     transform: translateX(-50%);
   }
-  .identity-footer span { font-size: .85rem; opacity: .75; }
-  .identity-footer strong { font-family: var(--font-mono); font-size: 1.6rem; opacity: .85; letter-spacing: .04em; text-transform: uppercase; }
+  .identity-footer span {
+    font-size: 0.85rem;
+    opacity: 0.75;
+  }
+  .identity-footer strong {
+    font-family: var(--font-mono);
+    font-size: 1.6rem;
+    opacity: 0.85;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
 
-  .ambient-shape { position: absolute; border: 3px solid color-mix(in srgb, var(--surface) 55%, transparent); }
-  .shape-circle { width: 4rem; height: 4rem; top: 9%; left: 9%; border-radius: 50%; }
-  .shape-triangle { width: 5rem; height: 5rem; right: 8%; top: 18%; transform: rotate(28deg); border-radius: 1rem; }
-  .shape-line { width: 9rem; height: 2rem; left: 12%; bottom: 15%; transform: rotate(-35deg); border-width: 0 0 3px; }
+  @keyframes globe-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 
   @media (max-width: 31rem) {
-    .card-nav { justify-content: flex-start; gap: .55rem; padding-inline: 1.25rem 3.5rem; }
-    .nav-link { font-size: .82rem; }
-    .identity-footer strong { font-size: 1.15rem; }
-    .status-popover { top: 2.5rem; right: -.5rem; left: auto; transform-origin: top right; }
+    .card-nav {
+      justify-content: flex-start;
+      gap: 0.85rem;
+      padding-inline: 1.25rem 3.75rem;
+    }
+    .nav-link {
+      font-size: 0.82rem;
+    }
+    .identity-footer strong {
+      font-size: 1.15rem;
+    }
+    .status-popover {
+      top: 2.5rem;
+      right: -0.5rem;
+      left: auto;
+      transform-origin: top right;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { transition-duration: 0s !important; }
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
+    .identity-card,
+    .identity-card.is-dragging {
+      transform: none;
+    }
   }
 </style>
 
@@ -455,4 +1035,153 @@ const recentPosts = getSortedPosts(await getCollection("posts"))
       { signal }
     );
   });
+
+  // --- Badge card: pointer tilt, drag + spring rebound, click to flip ---
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const MAX_TILT = 6;
+  const DRAG_TILT = 13;
+  const INTERACTIVE =
+    "a, button, input, textarea, select, label, summary, [role='button']";
+
+  let badgeListeners: AbortController | undefined;
+
+  function initBadge() {
+    badgeListeners?.abort();
+    badgeListeners = undefined;
+
+    const card = document.querySelector<HTMLElement>("[data-badge]");
+    const flipBtn = card?.querySelector<HTMLButtonElement>(".badge-flip");
+    const front = card?.querySelector<HTMLElement>(".badge-front");
+    const back = card?.querySelector<HTMLElement>(".badge-back");
+    if (!card || !flipBtn || !front || !back) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    badgeListeners = controller;
+
+    let flipped = false;
+    let dragging = false;
+    let moved = 0;
+    let startX = 0;
+    let startY = 0;
+    let suppressClick = false;
+
+    const setVars = (rx: number, ry: number, gx = 50, gy = 30) => {
+      card.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+      card.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+      card.style.setProperty("--gx", `${gx.toFixed(1)}%`);
+      card.style.setProperty("--gy", `${gy.toFixed(1)}%`);
+    };
+    const reset = () => {
+      card.classList.remove("is-pointing", "is-dragging");
+      setVars(0, 0, 50, 30);
+    };
+    const setFlipped = (next: boolean) => {
+      flipped = next;
+      card.classList.toggle("is-flipped", flipped);
+      flipBtn.setAttribute("aria-pressed", String(flipped));
+      flipBtn.setAttribute(
+        "aria-label",
+        flipped ? "翻回证件正面" : "翻到证件背面"
+      );
+      front.toggleAttribute("inert", flipped);
+      back.toggleAttribute("inert", !flipped);
+      front.setAttribute("aria-hidden", String(flipped));
+      back.setAttribute("aria-hidden", String(!flipped));
+    };
+
+    flipBtn.addEventListener("click", () => setFlipped(!flipped), { signal });
+
+    document.addEventListener(
+      "keydown",
+      e => {
+        if (e.key === "Escape" && flipped) {
+          setFlipped(false);
+          flipBtn.focus();
+        }
+      },
+      { signal }
+    );
+
+    const tiltFromPointer = (e: PointerEvent, amp: number, smooth: boolean) => {
+      const rect = card.getBoundingClientRect();
+      const nx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) - 0.5;
+      const ny = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)) - 0.5;
+      card.classList.toggle("is-pointing", smooth && !dragging);
+      setVars(-ny * amp * 2, nx * amp * 2, (nx + 0.5) * 100, (ny + 0.5) * 100);
+    };
+
+    card.addEventListener(
+      "pointermove",
+      e => {
+        if (e.pointerType !== "mouse" || reduceMotion.matches) return;
+        if (dragging) {
+          moved = Math.max(moved, Math.hypot(e.clientX - startX, e.clientY - startY));
+          tiltFromPointer(e, DRAG_TILT, false);
+        } else {
+          tiltFromPointer(e, MAX_TILT, true);
+        }
+      },
+      { signal }
+    );
+
+    card.addEventListener(
+      "pointerleave",
+      () => {
+        if (!dragging) reset();
+      },
+      { signal }
+    );
+
+    card.addEventListener(
+      "pointerdown",
+      e => {
+        if (e.pointerType !== "mouse" || e.button !== 0 || reduceMotion.matches)
+          return;
+        if ((e.target as Element).closest(INTERACTIVE)) return;
+        dragging = true;
+        moved = 0;
+        startX = e.clientX;
+        startY = e.clientY;
+        card.classList.remove("is-pointing");
+        card.classList.add("is-dragging");
+        try {
+          card.setPointerCapture(e.pointerId);
+        } catch {
+          /* pointer capture is best-effort */
+        }
+      },
+      { signal }
+    );
+
+    const release = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = false;
+      card.classList.remove("is-dragging");
+      if (moved > 6) {
+        suppressClick = true;
+        window.setTimeout(() => (suppressClick = false), 0);
+      }
+      // Clearing the tilt triggers the spring-y CSS transition back to rest.
+      if (e.pointerType === "mouse") reset();
+    };
+    card.addEventListener("pointerup", release, { signal });
+    card.addEventListener("pointercancel", release, { signal });
+
+    card.addEventListener(
+      "click",
+      e => {
+        if (suppressClick) {
+          suppressClick = false;
+          e.preventDefault();
+          return;
+        }
+        if ((e.target as Element).closest(INTERACTIVE)) return;
+        setFlipped(!flipped);
+      },
+      { signal }
+    );
+  }
+
+  document.addEventListener("astro:page-load", initBadge);
 </script>

@@ -1,7 +1,6 @@
 ---
 import { getRelativeLocaleUrl } from "astro:i18n";
-import IconMoon from "@/assets/icons/IconMoon.svg";
-import IconSunHigh from "@/assets/icons/IconSunHigh.svg";
+import ThemeSwitch from "./ThemeSwitch.astro";
 import { getAssetPath } from "@/utils/withBase";
 import { profile } from "@/data/profile";
 import config from "@/config";
@@ -23,21 +22,20 @@ const avatarPath = getAssetPath("avatar.png");
 <header class="compact-card">
   <div class="identity-surface" aria-hidden="true" transition:name="identity-card"></div>
   <nav class="compact-nav" aria-label="主要导航" transition:name="identity-nav">
-    <a href={getRelativeLocaleUrl(locale, "")}>关于</a>
+    <a href={getRelativeLocaleUrl(locale, "")} data-index="01">关于</a>
     {
-      navItems.map(({ key, label, path }) => (
+      navItems.map(({ key, label, path }, i) => (
         <a
           class:list={{ active: active === key }}
           aria-current={active === key ? "page" : undefined}
           href={getRelativeLocaleUrl(locale, path)}
+          data-index={`0${i + 2}`}
         >
           {label}
         </a>
       ))
     }
-    <button id="theme-btn" class="compact-theme" aria-label="切换主题" title="切换主题">
-      <IconMoon class="moon-icon" /><IconSunHigh class="sun-icon" />
-    </button>
+    <ThemeSwitch />
   </nav>
   <div class="compact-profile">
     <div class="compact-avatar" transition:name="identity-avatar">
@@ -93,14 +91,26 @@ const avatarPath = getAssetPath("avatar.png");
   .compact-nav a:focus-visible::before,
   .compact-nav a.active::before { height: 100%; }
   .compact-nav a.active { pointer-events: none; }
+  /* Monospace index riding on the top-right corner of each tab. */
+  .compact-nav a::after {
+    content: attr(data-index);
+    position: absolute;
+    top: -.38rem;
+    right: -.15rem;
+    font-family: var(--font-mono);
+    font-size: .43rem;
+    line-height: 1;
+    font-weight: 500;
+    letter-spacing: .04em;
+    opacity: .55;
+    pointer-events: none;
+  }
+  .compact-nav a.active::after,
+  .compact-nav a:hover::after { opacity: .9; }
   @media (prefers-reduced-motion: reduce) {
     .compact-nav a, .compact-nav a::before { transition-duration: 0s; }
   }
-  .compact-theme { position: relative; margin-left: auto; display:grid; width:1.8rem; height:1.8rem; flex:none; place-items:center; color:var(--expanded-accent); }
-  .compact-theme svg { grid-area:1/1; width:1rem; transition:.2s; }
-  .sun-icon { opacity:0; transform:rotate(80deg) scale(.7); }
-  :global(html[data-theme="dark"]) .moon-icon { opacity:0; transform:rotate(-80deg) scale(.7); }
-  :global(html[data-theme="dark"]) .sun-icon { opacity:1; transform:none; }
+  .compact-nav :global(.theme-switch) { margin-left: auto; }
   .compact-profile { display:flex; align-items:center; gap:1rem; padding:.35rem 1.5rem 1.35rem; }
   .compact-avatar { position:relative;z-index:1;width:4.25rem;height:4.25rem;flex:none; }
   .compact-avatar img { width:100%;height:100%;object-fit:contain;transition:transform .35s cubic-bezier(.4,0,.2,1); }

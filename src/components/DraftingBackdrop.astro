@@ -1,0 +1,223 @@
+---
+/**
+ * Technical-drawing backdrop: dot grid, topographic contour rings, crosshair
+ * marks, registration marks and ruler ticks. Purely decorative and drawn in
+ * currentColor so it follows the theme's accent without extra tokens.
+ */
+type Props = {
+  class?: string;
+  /** "home" leaves the centre calm for the identity card; "panel" is wireframe-thin. */
+  variant?: "home" | "panel";
+};
+
+const { class: className = "", variant = "panel" } = Astro.props;
+
+/** Closed organic ring -> smooth cubic bezier path (Catmull-Rom sampling). */
+function contourRing(cx: number, cy: number, radius: number, seed: number) {
+  const n = 16;
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const wobble =
+      1 +
+      0.15 * Math.sin(3 * a + seed) +
+      0.07 * Math.sin(5 * a + seed * 2.3) +
+      0.035 * Math.sin(8 * a - seed);
+    pts.push([
+      cx + Math.cos(a) * radius * wobble * 1.32,
+      cy + Math.sin(a) * radius * wobble * 0.8,
+    ]);
+  }
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n];
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const p3 = pts[(i + 2) % n];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += `C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return `${d}Z`;
+}
+
+function rings(cx: number, cy: number, base: number, count: number, seed: number) {
+  const out: string[] = [];
+  for (let r = 0; r < count; r++) {
+    const radius = base * (1 - (r / count) * 0.86);
+    out.push(contourRing(cx, cy, radius, seed + r * 0.55));
+  }
+  return out;
+}
+
+const ringSets = [
+  { paths: rings(1220, 150, 215, 8, 0.6), opacity: 0.9 },
+  { paths: rings(130, 710, 225, 7, 2.1), opacity: 0.7 },
+  { paths: rings(780, 900, 190, 6, 4.4), opacity: 0.5 },
+];
+
+const crosses: [number, number][] = [
+  [150, 150],
+  [1280, 470],
+  [250, 730],
+  [1040, 100],
+  [640, 170],
+  [1250, 770],
+];
+
+const ticks = Array.from({ length: 41 }, (_, i) => ({
+  x: 140 + i * 29,
+  long: i % 5 === 0,
+}));
+---
+
+<div
+  class:list={["drafting-backdrop", `drafting-${variant}`, className]}
+  aria-hidden="true"
+>
+  <svg
+    viewBox="0 0 1440 900"
+    preserveAspectRatio="xMidYMid slice"
+    fill="none"
+    stroke="currentColor"
+  >
+    <defs>
+      <pattern
+        id="drafting-dots"
+        width="22"
+        height="22"
+        patternUnits="userSpaceOnUse"
+      >
+        <circle cx="1.2" cy="1.2" r="1.05" fill="currentColor" stroke="none" />
+      </pattern>
+      <pattern
+        id="drafting-grid"
+        width="116"
+        height="116"
+        patternUnits="userSpaceOnUse"
+      >
+        <path d="M116 0H0V116" stroke-width="0.7" />
+      </pattern>
+      <mask id="drafting-fade">
+        <radialGradient id="drafting-fade-grad" cx="50%" cy="46%" r="72%">
+          <stop offset="0" stop-color="#000" stop-opacity="0.25" />
+          <stop offset="0.62" stop-color="#000" stop-opacity="0.85" />
+          <stop offset="1" stop-color="#fff" stop-opacity="1" />
+        </radialGradient>
+        <rect width="1440" height="900" fill="url(#drafting-fade-grad)" />
+      </mask>
+    </defs>
+
+    <g mask="url(#drafting-fade)">
+      <!-- dot grid and survey grid -->
+      <rect
+        width="1440"
+        height="900"
+        fill="url(#drafting-dots)"
+        stroke="none"
+        opacity="0.55"
+      />
+      <rect
+        width="1440"
+        height="900"
+        fill="url(#drafting-grid)"
+        stroke="none"
+        opacity="0.2"
+      />
+
+      <!-- topographic contours -->
+      {
+        ringSets.map(set => (
+          <g stroke-width="1" opacity={set.opacity}>
+            {set.paths.map(d => (
+              <path d={d} vector-effect="non-scaling-stroke" opacity="0.5" />
+            ))}
+          </g>
+        ))
+      }
+
+      <!-- crosshair marks -->
+      {
+        crosses.map(([x, y]) => (
+          <g opacity="0.7" stroke-width="1">
+            <path d={`M${x - 9} ${y}H${x + 9}M${x} ${y - 9}V${y + 9}`} />
+            <circle cx={x} cy={y} r="3.2" />
+          </g>
+        ))
+      }
+
+      <!-- registration marks (kept inside the horizontal crop-safe area) -->
+      <g opacity="0.75" stroke-width="1">
+        <g transform="translate(112 96)">
+          <circle r="9" />
+          <circle r="3.5" />
+          <path d="M-16 0H16M0-16V16" />
+        </g>
+        <g transform="translate(1328 790)">
+          <circle r="9" />
+          <circle r="3.5" />
+          <path d="M-16 0H16M0-16V16" />
+        </g>
+      </g>
+
+      <!-- ruler ticks along the bottom -->
+      <g opacity="0.35" stroke-width="1">
+        <path d="M140 868H1300" />
+        {
+          ticks.map(t => (
+            <path
+              d={`M${t.x} 868V${t.long ? 856 : 862}`}
+              vector-effect="non-scaling-stroke"
+            />
+          ))
+        }
+      </g>
+    </g>
+
+    <!-- coordinate labels stay outside the fade mask -->
+    <g
+      fill="currentColor"
+      stroke="none"
+      opacity="0.6"
+      style="font-family: var(--font-mono), ui-monospace, monospace"
+      font-size="9"
+      letter-spacing="1.6"
+    >
+      <text x="148" y="886">N 30°15′ · E 120°10′</text>
+      <text x="1292" y="886" text-anchor="end">SCALE 1 : 1</text>
+      <text x="140" y="46">FIG. 01</text>
+      <text x="1300" y="46" text-anchor="end">REV. 2024</text>
+    </g>
+  </svg>
+</div>
+
+<style>
+  .drafting-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  .drafting-backdrop svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .drafting-home {
+    opacity: 0.9;
+  }
+  .drafting-panel {
+    opacity: 0.75;
+  }
+  :global(html[data-theme="dark"]) .drafting-home {
+    opacity: 0.6;
+  }
+  :global(html[data-theme="dark"]) .drafting-panel {
+    opacity: 0.5;
+  }
+</style>

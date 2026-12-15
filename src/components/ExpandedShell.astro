@@ -1,4 +1,5 @@
 ---
+import DraftingBackdrop from "./DraftingBackdrop.astro";
 import CompactIdentityHeader, {
   type NavKey,
 } from "./CompactIdentityHeader.astro";
@@ -26,9 +27,7 @@ const t = useTranslations(Astro.currentLocale ?? config.site.lang);
 </a>
 
 <div class="expanded-page">
-  <div class="expanded-ambient expanded-ambient-circle" aria-hidden="true">
-  </div>
-  <div class="expanded-ambient expanded-ambient-line" aria-hidden="true"></div>
+  <DraftingBackdrop variant="panel" />
   <div class:list={["expanded-shell", shellClass]}>
     <CompactIdentityHeader active={active} />
     {

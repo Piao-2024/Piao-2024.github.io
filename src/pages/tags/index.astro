@@ -31,6 +31,5 @@ const t = useTranslations(locale);
 <style>
   @reference "../../styles/global.css";
   .tag-cloud { display:flex; flex-wrap:wrap; gap:1rem; padding:1.5rem .25rem .5rem; }
-  .tag-cloud :global(a) { padding:.65rem .9rem; border:0; border-radius:9999px; background:var(--expanded-soft); color:var(--expanded-accent); text-decoration:none; transition:transform .15s,box-shadow .15s; }
-  .tag-cloud :global(a:hover) { margin-top:0; transform:translateY(-2px); box-shadow:0 8px 18px -12px rgb(76 98 110 / .45); }
+  .tag-cloud :global(a.tag-chip) { padding:.65rem .95rem; }
 </style>
