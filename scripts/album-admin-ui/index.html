@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>相册工作台</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <aside>
+      <p class="eyebrow">LOCAL STUDIO</p>
+      <h1>相册工作台</h1>
+      <p class="muted">只在本机运行，不会出现在公开站点。</p>
+      <button class="primary" id="new-album">＋ 新建相册</button>
+      <div class="aside-heading"><span>已有相册</span><span id="album-count">0</span></div>
+      <div id="album-list" class="album-list"></div>
+    </aside>
+
+    <main>
+      <header>
+        <div><p class="eyebrow">NEW JOURNEY</p><h2>创建旅行相册</h2></div>
+        <a href="http://127.0.0.1:4321/album/" target="_blank">查看公开页面 ↗</a>
+      </header>
+
+      <form id="album-form">
+        <section class="panel fields">
+          <label>省份<select id="province" required></select></label>
+          <label>相册标题<input id="title" required placeholder="例如：西湖散步" /></label>
+          <label>路径名称<input id="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="west-lake" /></label>
+          <label>拍摄日期<input id="takenAt" type="date" required /></label>
+          <label class="wide">相册介绍<textarea id="description" rows="2" placeholder="写一句关于这次旅行的话"></textarea></label>
+        </section>
+
+        <section class="panel photo-panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">PHOTOGRAPHS</p><h3>照片与缩略图</h3></div>
+            <label class="file-button">选择本地照片<input id="photos" type="file" accept="image/*" multiple /></label>
+          </div>
+          <div id="drop-zone" class="drop-zone">将照片拖到这里，或点击右上角选择</div>
+          <div id="photo-grid" class="photo-grid"></div>
+        </section>
+
+        <div class="actions"><button class="primary" type="submit">保存本地草稿</button><span id="save-status"></span></div>
+      </form>
+
+      <section class="panel release" id="release" hidden>
+        <div><p class="eyebrow">SAFE RELEASE</p><h3>发布</h3><p class="muted">上传 OSS 后先构建并进行 AI review，最后一步仍由你确认。</p></div>
+        <div class="release-steps">
+          <button id="upload">1. 上传 OSS</button>
+          <button id="review">2. 构建并 AI Review</button>
+          <button id="publish" class="danger" disabled>3. 确认提交并推送</button>
+        </div>
+        <pre id="release-log">等待操作</pre>
+      </section>
+    </main>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
